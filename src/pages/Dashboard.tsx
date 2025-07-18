@@ -1,10 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { 
   Video, 
   VideoOff, 
@@ -17,52 +22,33 @@ import {
   Brain,
   Zap,
   Settings,
-  LogOut
+  LogOut,
+  Plus,
+  UserPlus
 } from 'lucide-react';
+import type { Tables } from '@/integrations/supabase/types';
 
-interface StudentEmotion {
-  id: string;
-  name: string;
-  emotion: 'engaged' | 'confused' | 'bored' | 'excited' | 'frustrated';
-  confidence: number;
-  lastUpdate: Date;
+type Session = Tables<'sessions'>;
+type Student = Tables<'students'>;
+type EmotionReading = Tables<'emotion_readings'>;
+type Alert = Tables<'alerts'>;
+
+interface StudentWithEmotion extends Student {
+  latest_emotion?: EmotionReading;
 }
 
 const Dashboard = () => {
   const { user, signOut } = useAuth();
+  const { toast } = useToast();
+  const [currentSession, setCurrentSession] = useState<Session | null>(null);
+  const [students, setStudents] = useState<StudentWithEmotion[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [isMicOn, setIsMicOn] = useState(false);
-  const [students] = useState<StudentEmotion[]>([
-    {
-      id: '1',
-      name: 'Alex Chen',
-      emotion: 'engaged',
-      confidence: 0.85,
-      lastUpdate: new Date()
-    },
-    {
-      id: '2', 
-      name: 'Sarah Johnson',
-      emotion: 'confused',
-      confidence: 0.72,
-      lastUpdate: new Date()
-    },
-    {
-      id: '3',
-      name: 'Mike Rodriguez',
-      emotion: 'bored',
-      confidence: 0.68,
-      lastUpdate: new Date()
-    },
-    {
-      id: '4',
-      name: 'Emma Wilson',
-      emotion: 'excited',
-      confidence: 0.91,
-      lastUpdate: new Date()
-    }
-  ]);
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [newStudentName, setNewStudentName] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const getEmotionColor = (emotion: string) => {
     switch (emotion) {
@@ -87,8 +73,11 @@ const Dashboard = () => {
   };
 
   const getOverallMood = () => {
+    if (students.length === 0) return 'none';
+    
     const moodCounts = students.reduce((acc, student) => {
-      acc[student.emotion] = (acc[student.emotion] || 0) + 1;
+      const emotion = student.latest_emotion?.emotion || 'unknown';
+      acc[emotion] = (acc[emotion] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
 
@@ -99,16 +88,274 @@ const Dashboard = () => {
     return dominant[0];
   };
 
-  const startSession = () => {
-    setIsSessionActive(true);
-    setIsCameraOn(true);
-    setIsMicOn(true);
+  const getEmotionCounts = () => {
+    const counts = {
+      engaged: 0,
+      confused: 0,
+      bored: 0,
+      excited: 0,
+      frustrated: 0
+    };
+
+    students.forEach(student => {
+      const emotion = student.latest_emotion?.emotion;
+      if (emotion && emotion in counts) {
+        counts[emotion as keyof typeof counts]++;
+      }
+    });
+
+    return counts;
   };
 
-  const endSession = () => {
-    setIsSessionActive(false);
-    setIsCameraOn(false);
-    setIsMicOn(false);
+  // Load active session and students on component mount
+  useEffect(() => {
+    if (user) {
+      loadActiveSession();
+    }
+  }, [user]);
+
+  // Set up real-time subscriptions for students and emotion readings
+  useEffect(() => {
+    if (!currentSession) return;
+
+    const studentsChannel = supabase
+      .channel('students-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'students',
+          filter: `session_id=eq.${currentSession.id}`
+        },
+        () => {
+          loadStudents();
+        }
+      )
+      .subscribe();
+
+    const emotionsChannel = supabase
+      .channel('emotions-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'emotion_readings'
+        },
+        () => {
+          loadStudents(); // Reload to get latest emotions
+        }
+      )
+      .subscribe();
+
+    const alertsChannel = supabase
+      .channel('alerts-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'alerts',
+          filter: `session_id=eq.${currentSession.id}`
+        },
+        () => {
+          loadAlerts();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(studentsChannel);
+      supabase.removeChannel(emotionsChannel);
+      supabase.removeChannel(alertsChannel);
+    };
+  }, [currentSession]);
+
+  const loadActiveSession = async () => {
+    if (!user) return;
+
+    const { data: sessions } = await supabase
+      .from('sessions')
+      .select('*')
+      .eq('teacher_id', user.id)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (sessions && sessions.length > 0) {
+      setCurrentSession(sessions[0]);
+      setIsSessionActive(true);
+      await loadStudents();
+      await loadAlerts();
+    }
+  };
+
+  const loadStudents = async () => {
+    if (!currentSession) return;
+
+    // Get students with their latest emotion reading
+    const { data: studentsData } = await supabase
+      .from('students')
+      .select(`
+        *,
+        emotion_readings(*)
+      `)
+      .eq('session_id', currentSession.id)
+      .order('name');
+
+    if (studentsData) {
+      const studentsWithLatestEmotion = studentsData.map(student => ({
+        ...student,
+        latest_emotion: student.emotion_readings && student.emotion_readings.length > 0 
+          ? student.emotion_readings.sort((a: any, b: any) => 
+              new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+            )[0]
+          : undefined
+      }));
+      setStudents(studentsWithLatestEmotion);
+    }
+  };
+
+  const loadAlerts = async () => {
+    if (!currentSession) return;
+
+    const { data: alertsData } = await supabase
+      .from('alerts')
+      .select('*')
+      .eq('session_id', currentSession.id)
+      .eq('is_read', false)
+      .order('created_at', { ascending: false });
+
+    if (alertsData) {
+      setAlerts(alertsData);
+    }
+  };
+
+  const startSession = async () => {
+    if (!user) return;
+    setLoading(true);
+
+    try {
+      const sessionName = `Session ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`;
+      
+      const { data: session, error } = await supabase
+        .from('sessions')
+        .insert({
+          session_name: sessionName,
+          teacher_id: user.id,
+          is_active: true,
+          started_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setCurrentSession(session);
+      setIsSessionActive(true);
+      setIsCameraOn(true);
+      setIsMicOn(true);
+
+      toast({
+        title: "Session Started",
+        description: "Your classroom session is now active"
+      });
+    } catch (error) {
+      console.error('Error starting session:', error);
+      toast({
+        title: "Error",
+        description: "Failed to start session",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const endSession = async () => {
+    if (!currentSession) return;
+    setLoading(true);
+
+    try {
+      const { error } = await supabase
+        .from('sessions')
+        .update({
+          is_active: false,
+          ended_at: new Date().toISOString()
+        })
+        .eq('id', currentSession.id);
+
+      if (error) throw error;
+
+      setCurrentSession(null);
+      setIsSessionActive(false);
+      setIsCameraOn(false);
+      setIsMicOn(false);
+      setStudents([]);
+      setAlerts([]);
+
+      toast({
+        title: "Session Ended",
+        description: "Your classroom session has been stopped"
+      });
+    } catch (error) {
+      console.error('Error ending session:', error);
+      toast({
+        title: "Error",
+        description: "Failed to end session",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addStudent = async () => {
+    if (!currentSession || !newStudentName.trim()) return;
+    setLoading(true);
+
+    try {
+      const { error } = await supabase
+        .from('students')
+        .insert({
+          name: newStudentName.trim(),
+          session_id: currentSession.id,
+          student_identifier: `student_${Date.now()}`
+        });
+
+      if (error) throw error;
+
+      setNewStudentName('');
+      setIsAddStudentOpen(false);
+      
+      toast({
+        title: "Student Added",
+        description: `${newStudentName} has been added to the session`
+      });
+    } catch (error) {
+      console.error('Error adding student:', error);
+      toast({
+        title: "Error",
+        description: "Failed to add student",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const markAlertAsRead = async (alertId: string) => {
+    try {
+      await supabase
+        .from('alerts')
+        .update({ is_read: true })
+        .eq('id', alertId);
+      
+      setAlerts(alerts.filter(alert => alert.id !== alertId));
+    } catch (error) {
+      console.error('Error marking alert as read:', error);
+    }
   };
 
   return (
@@ -157,15 +404,54 @@ const Dashboard = () => {
                 <div className="flex items-center justify-between">
                   <div className="flex space-x-3">
                     {!isSessionActive ? (
-                      <Button onClick={startSession} size="lg">
+                      <Button onClick={startSession} size="lg" disabled={loading}>
                         <Video className="h-5 w-5 mr-2" />
-                        Start Session
+                        {loading ? 'Starting...' : 'Start Session'}
                       </Button>
                     ) : (
-                      <Button onClick={endSession} variant="destructive" size="lg">
+                      <Button onClick={endSession} variant="destructive" size="lg" disabled={loading}>
                         <VideoOff className="h-5 w-5 mr-2" />
-                        End Session
+                        {loading ? 'Ending...' : 'End Session'}
                       </Button>
+                    )}
+                    
+                    {isSessionActive && (
+                      <Dialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen}>
+                        <DialogTrigger asChild>
+                          <Button variant="outline">
+                            <UserPlus className="h-4 w-4 mr-2" />
+                            Add Student
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Add Student</DialogTitle>
+                            <DialogDescription>
+                              Add a student to the current session for emotion monitoring.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4">
+                            <div>
+                              <Label htmlFor="studentName">Student Name</Label>
+                              <Input
+                                id="studentName"
+                                value={newStudentName}
+                                onChange={(e) => setNewStudentName(e.target.value)}
+                                placeholder="Enter student name"
+                                onKeyDown={(e) => e.key === 'Enter' && addStudent()}
+                              />
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button variant="outline" onClick={() => setIsAddStudentOpen(false)}>
+                              Cancel
+                            </Button>
+                            <Button onClick={addStudent} disabled={loading || !newStudentName.trim()}>
+                              {loading ? 'Adding...' : 'Add Student'}
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
                     )}
                     
                     <Button 
@@ -209,37 +495,61 @@ const Dashboard = () => {
                   </div>
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
-                    {students.map((student) => (
-                      <div key={student.id} className="flex items-center space-x-3 p-3 rounded-lg border bg-card/50">
-                        <Avatar>
-                          <AvatarFallback>
-                            {student.name.split(' ').map(n => n[0]).join('')}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <p className="font-medium">{student.name}</p>
-                            <div className="flex items-center space-x-2">
-                              {getEmotionIcon(student.emotion)}
-                              <Badge 
-                                variant="secondary" 
-                                className={`${getEmotionColor(student.emotion)} text-white border-none`}
-                              >
-                                {student.emotion}
-                              </Badge>
+                    {students.length === 0 ? (
+                      <div className="col-span-2 text-center py-8 text-muted-foreground">
+                        <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <p>No students added yet</p>
+                        <p className="text-xs">Add students to begin emotion monitoring</p>
+                      </div>
+                    ) : (
+                      students.map((student) => {
+                        const emotion = student.latest_emotion?.emotion || 'unknown';
+                        const confidence = student.latest_emotion?.confidence || 0;
+                        const lastUpdate = student.latest_emotion?.timestamp 
+                          ? new Date(student.latest_emotion.timestamp)
+                          : new Date(student.joined_at);
+
+                        return (
+                          <div key={student.id} className="flex items-center space-x-3 p-3 rounded-lg border bg-card/50">
+                            <Avatar>
+                              <AvatarFallback>
+                                {student.name.split(' ').map(n => n[0]).join('')}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1">
+                              <div className="flex items-center justify-between">
+                                <p className="font-medium">{student.name}</p>
+                                <div className="flex items-center space-x-2">
+                                  <div className={`w-3 h-3 rounded-full ${student.is_connected ? 'bg-green-500' : 'bg-gray-400'}`} />
+                                  {student.latest_emotion && (
+                                    <>
+                                      {getEmotionIcon(emotion)}
+                                      <Badge 
+                                        variant="secondary" 
+                                        className={`${getEmotionColor(emotion)} text-white border-none`}
+                                      >
+                                        {emotion}
+                                      </Badge>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between mt-1">
+                                <p className="text-xs text-muted-foreground">
+                                  {student.latest_emotion 
+                                    ? `Confidence: ${Math.round(confidence * 100)}%`
+                                    : 'No emotion data yet'
+                                  }
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {lastUpdate.toLocaleTimeString()}
+                                </p>
+                              </div>
                             </div>
                           </div>
-                          <div className="flex items-center justify-between mt-1">
-                            <p className="text-xs text-muted-foreground">
-                              Confidence: {Math.round(student.confidence * 100)}%
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {student.lastUpdate.toLocaleTimeString()}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                        );
+                      })
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -262,22 +572,33 @@ const Dashboard = () => {
                 </div>
                 <Separator />
                 <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span>Engaged</span>
-                    <span className="text-green-600">1</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Confused</span>
-                    <span className="text-yellow-600">1</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Bored</span>
-                    <span className="text-red-600">1</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Excited</span>
-                    <span className="text-blue-600">1</span>
-                  </div>
+                  {(() => {
+                    const counts = getEmotionCounts();
+                    return (
+                      <>
+                        <div className="flex justify-between text-sm">
+                          <span>Engaged</span>
+                          <span className="text-green-600">{counts.engaged}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Confused</span>
+                          <span className="text-yellow-600">{counts.confused}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Bored</span>
+                          <span className="text-red-600">{counts.bored}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Excited</span>
+                          <span className="text-blue-600">{counts.excited}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Frustrated</span>
+                          <span className="text-orange-600">{counts.frustrated}</span>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </CardContent>
             </Card>
@@ -293,31 +614,37 @@ const Dashboard = () => {
               <CardContent>
                 {!isSessionActive ? (
                   <p className="text-sm text-muted-foreground">No active session</p>
+                ) : alerts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No active alerts</p>
                 ) : (
                   <div className="space-y-3">
-                    <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                      <div className="flex items-start space-x-2">
-                        <Brain className="h-4 w-4 text-yellow-600 mt-0.5" />
-                        <div>
-                          <p className="text-sm font-medium">Confusion Detected</p>
-                          <p className="text-xs text-muted-foreground">
-                            Sarah seems confused. Consider clarifying current topic.
-                          </p>
+                    {alerts.map((alert) => (
+                      <div 
+                        key={alert.id}
+                        className={`p-3 rounded-lg border cursor-pointer hover:opacity-80 ${
+                          alert.alert_type === 'confusion' ? 'bg-yellow-500/10 border-yellow-500/20' :
+                          alert.alert_type === 'boredom' ? 'bg-red-500/10 border-red-500/20' :
+                          alert.alert_type === 'frustration' ? 'bg-orange-500/10 border-orange-500/20' :
+                          'bg-blue-500/10 border-blue-500/20'
+                        }`}
+                        onClick={() => markAlertAsRead(alert.id)}
+                      >
+                        <div className="flex items-start space-x-2">
+                          {alert.alert_type === 'confusion' && <Brain className="h-4 w-4 text-yellow-600 mt-0.5" />}
+                          {alert.alert_type === 'boredom' && <TrendingUp className="h-4 w-4 text-red-600 mt-0.5 rotate-180" />}
+                          {alert.alert_type === 'frustration' && <AlertTriangle className="h-4 w-4 text-orange-600 mt-0.5" />}
+                          <div className="flex-1">
+                            <p className="text-sm font-medium capitalize">{alert.alert_type} Alert</p>
+                            <p className="text-xs text-muted-foreground">
+                              {alert.message}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {new Date(alert.created_at).toLocaleTimeString()}
+                            </p>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    
-                    <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-                      <div className="flex items-start space-x-2">
-                        <TrendingUp className="h-4 w-4 text-red-600 mt-0.5 rotate-180" />
-                        <div>
-                          <p className="text-sm font-medium">Low Engagement</p>
-                          <p className="text-xs text-muted-foreground">
-                            Mike appears bored. Try interactive elements.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                    ))}
                   </div>
                 )}
               </CardContent>
