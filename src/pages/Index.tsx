@@ -48,10 +48,7 @@ const Index = () => {
         </div>
         <Button 
           size="lg"
-          onClick={() => {
-            // TODO: Navigate to dashboard when built
-            console.log('Navigate to dashboard');
-          }}
+          onClick={() => navigate('/dashboard')}
         >
           Start Teaching
         </Button>
