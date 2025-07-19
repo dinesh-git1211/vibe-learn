@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -114,7 +114,7 @@ const Dashboard = () => {
     if (user) {
       loadActiveSession();
     }
-  }, [user]);
+  }, [user, loadActiveSession]);
 
   // Set up real-time subscriptions for students and emotion readings
   useEffect(() => {
@@ -172,9 +172,9 @@ const Dashboard = () => {
       supabase.removeChannel(emotionsChannel);
       supabase.removeChannel(alertsChannel);
     };
-  }, [currentSession]);
+  }, [currentSession, loadStudents, loadAlerts]);
 
-  const loadActiveSession = async () => {
+  const loadActiveSession = useCallback(async () => {
     if (!user) return;
 
     const { data: sessions } = await supabase
@@ -191,9 +191,9 @@ const Dashboard = () => {
       await loadStudents();
       await loadAlerts();
     }
-  };
+  }, [user, loadStudents, loadAlerts]);
 
-  const loadStudents = async () => {
+  const loadStudents = useCallback(async () => {
     if (!currentSession) return;
 
     // Get students with their latest emotion reading
@@ -210,16 +210,16 @@ const Dashboard = () => {
       const studentsWithLatestEmotion = studentsData.map(student => ({
         ...student,
         latest_emotion: student.emotion_readings && student.emotion_readings.length > 0 
-          ? student.emotion_readings.sort((a: any, b: any) => 
+          ? student.emotion_readings.sort((a, b) => 
               new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
             )[0]
           : undefined
       }));
       setStudents(studentsWithLatestEmotion);
     }
-  };
+  }, [currentSession]);
 
-  const loadAlerts = async () => {
+  const loadAlerts = useCallback(async () => {
     if (!currentSession) return;
 
     const { data: alertsData } = await supabase
@@ -232,7 +232,7 @@ const Dashboard = () => {
     if (alertsData) {
       setAlerts(alertsData);
     }
-  };
+  }, [currentSession]);
 
   const startSession = async () => {
     if (!user) return;
