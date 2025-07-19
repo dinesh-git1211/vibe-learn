@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Video, VideoOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -23,7 +23,7 @@ export const WebcamView = ({ isActive, onToggle }: WebcamViewProps) => {
     }
 
     return () => stopWebcam();
-  }, [isActive]);
+  }, [isActive, stopWebcam]);
 
   const startWebcam = async () => {
     try {
@@ -41,7 +41,7 @@ export const WebcamView = ({ isActive, onToggle }: WebcamViewProps) => {
     }
   };
 
-  const stopWebcam = () => {
+  const stopWebcam = useCallback(() => {
     if (stream) {
       stream.getTracks().forEach(track => track.stop());
       setStream(null);
@@ -49,7 +49,7 @@ export const WebcamView = ({ isActive, onToggle }: WebcamViewProps) => {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-  };
+  }, [stream]);
 
   if (!isActive) {
     return null;
