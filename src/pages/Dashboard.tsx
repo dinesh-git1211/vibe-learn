@@ -10,6 +10,7 @@ import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { WebcamView } from '@/components/WebcamView';
 import { 
   Video, 
   VideoOff, 
@@ -23,7 +24,8 @@ import {
   Zap,
   Settings,
   LogOut,
-  Plus,
+  Download,
+  History,
   UserPlus
 } from 'lucide-react';
 import type { Tables } from '@/integrations/supabase/types';
@@ -359,242 +361,278 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-white">
       {/* Header */}
-      <div className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
+      <div className="border-b bg-white shadow-sm">
+        <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Video className="h-6 w-6 text-primary" />
+              <div className="p-3 rounded-2xl bg-blue-50">
+                <Brain className="h-8 w-8 text-blue-600" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold">VibeLearn Dashboard</h1>
-                <p className="text-muted-foreground">AI Emotion Monitoring</p>
+                <h1 className="text-3xl font-bold text-gray-900">VibeLearn Dashboard</h1>
+                <p className="text-gray-600">AI Emotion Monitoring</p>
               </div>
             </div>
             <div className="flex items-center space-x-3">
-              <Badge variant="outline" className="px-3 py-1">
+              <Badge 
+                variant={isSessionActive ? "default" : "outline"} 
+                className={`px-4 py-2 rounded-full ${isSessionActive ? 'bg-green-500 hover:bg-green-600' : ''}`}
+              >
                 {isSessionActive ? 'Session Active' : 'Session Inactive'}
               </Badge>
-              <Button variant="ghost" size="sm">
-                <Settings className="h-4 w-4" />
+              <Button variant="ghost" size="sm" className="text-gray-600 hover:text-gray-900">
+                <Settings className="h-5 w-5" />
+                Settings
               </Button>
-              <Button variant="ghost" size="sm" onClick={signOut}>
-                <LogOut className="h-4 w-4" />
+              <Button variant="ghost" size="sm" onClick={signOut} className="text-gray-600 hover:text-gray-900">
+                <LogOut className="h-5 w-5" />
+                Logout
               </Button>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-6">
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Main Control Panel */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Session Controls */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Session Controls</CardTitle>
-                <CardDescription>
-                  Start monitoring student emotions during your class
-                </CardDescription>
+      <div className="container mx-auto px-6 py-8">
+        <div className="grid gap-8 lg:grid-cols-12">
+          {/* Left Column - Session Controls */}
+          <div className="lg:col-span-3 space-y-6">
+            <Card className="rounded-2xl shadow-md border-0 bg-white">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-xl font-semibold text-gray-900">Session Controls</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="flex items-center justify-between">
-                  <div className="flex space-x-3">
-                    {!isSessionActive ? (
-                      <Button onClick={startSession} size="lg" disabled={loading}>
-                        <Video className="h-5 w-5 mr-2" />
-                        {loading ? 'Starting...' : 'Start Session'}
-                      </Button>
-                    ) : (
-                      <Button onClick={endSession} variant="destructive" size="lg" disabled={loading}>
-                        <VideoOff className="h-5 w-5 mr-2" />
-                        {loading ? 'Ending...' : 'End Session'}
-                      </Button>
-                    )}
-                    
-                    {isSessionActive && (
-                      <Dialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen}>
-                        <DialogTrigger asChild>
-                          <Button variant="outline">
-                            <UserPlus className="h-4 w-4 mr-2" />
-                            Add Student
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                          <DialogHeader>
-                            <DialogTitle>Add Student</DialogTitle>
-                            <DialogDescription>
-                              Add a student to the current session for emotion monitoring.
-                            </DialogDescription>
-                          </DialogHeader>
-                          <div className="space-y-4">
-                            <div>
-                              <Label htmlFor="studentName">Student Name</Label>
-                              <Input
-                                id="studentName"
-                                value={newStudentName}
-                                onChange={(e) => setNewStudentName(e.target.value)}
-                                placeholder="Enter student name"
-                                onKeyDown={(e) => e.key === 'Enter' && addStudent()}
-                              />
-                            </div>
-                          </div>
-                          <DialogFooter>
-                            <Button variant="outline" onClick={() => setIsAddStudentOpen(false)}>
-                              Cancel
-                            </Button>
-                            <Button onClick={addStudent} disabled={loading || !newStudentName.trim()}>
-                              {loading ? 'Adding...' : 'Add Student'}
-                            </Button>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
-                    )}
-                    
-                    <Button 
-                      variant={isCameraOn ? "default" : "outline"}
-                      onClick={() => setIsCameraOn(!isCameraOn)}
-                      disabled={!isSessionActive}
-                    >
-                      {isCameraOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
-                    </Button>
-                    
-                    <Button 
-                      variant={isMicOn ? "default" : "outline"}
-                      onClick={() => setIsMicOn(!isMicOn)}
-                      disabled={!isSessionActive}
-                    >
-                      {isMicOn ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-                    </Button>
-                  </div>
+              <CardContent className="space-y-4">
+                {!isSessionActive ? (
+                  <Button 
+                    onClick={startSession} 
+                    size="lg" 
+                    disabled={loading}
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3"
+                  >
+                    <Video className="h-5 w-5 mr-2" />
+                    {loading ? 'Starting...' : 'Start Session'}
+                  </Button>
+                ) : (
+                  <Button 
+                    onClick={endSession} 
+                    variant="destructive" 
+                    size="lg" 
+                    disabled={loading}
+                    className="w-full bg-red-500 hover:bg-red-600 text-white rounded-xl py-3"
+                  >
+                    <VideoOff className="h-5 w-5 mr-2" />
+                    {loading ? 'Ending...' : 'End Session'}
+                  </Button>
+                )}
+                
+                <div className="flex space-x-2">
+                  <Button 
+                    variant={isCameraOn ? "default" : "outline"}
+                    onClick={() => setIsCameraOn(!isCameraOn)}
+                    disabled={!isSessionActive}
+                    className="flex-1 rounded-xl"
+                  >
+                    {isCameraOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
+                  </Button>
                   
-                  <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                    <Users className="h-4 w-4" />
-                    <span>{students.length} students connected</span>
-                  </div>
+                  <Button 
+                    variant={isMicOn ? "default" : "outline"}
+                    onClick={() => setIsMicOn(!isMicOn)}
+                    disabled={!isSessionActive}
+                    className="flex-1 rounded-xl"
+                  >
+                    {isMicOn ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                  </Button>
                 </div>
+                
+                <div className="flex items-center justify-center space-x-2 text-sm text-gray-600 bg-gray-50 rounded-xl p-3">
+                  <Users className="h-4 w-4" />
+                  <span>{students.length} students connected</span>
+                </div>
+
+                {isSessionActive && (
+                  <Dialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" className="w-full rounded-xl">
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Add Student
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="rounded-2xl">
+                      <DialogHeader>
+                        <DialogTitle>Add Student</DialogTitle>
+                        <DialogDescription>
+                          Add a student to the current session for emotion monitoring.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div>
+                          <Label htmlFor="studentName">Student Name</Label>
+                          <Input
+                            id="studentName"
+                            value={newStudentName}
+                            onChange={(e) => setNewStudentName(e.target.value)}
+                            placeholder="Enter student name"
+                            onKeyDown={(e) => e.key === 'Enter' && addStudent()}
+                            className="rounded-xl"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsAddStudentOpen(false)} className="rounded-xl">
+                          Cancel
+                        </Button>
+                        <Button onClick={addStudent} disabled={loading || !newStudentName.trim()} className="rounded-xl">
+                          {loading ? 'Adding...' : 'Add Student'}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
               </CardContent>
             </Card>
+          </div>
 
-            {/* Real-time Emotion Grid */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Student Emotions</CardTitle>
-                <CardDescription>
-                  Live emotion analysis from connected students
+          {/* Center Column - Live Emotion Feed */}
+          <div className="lg:col-span-6 space-y-6">
+            <Card className="rounded-2xl shadow-md border-0 bg-white">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-xl font-semibold text-gray-900">Live Emotion Feed</CardTitle>
+                <CardDescription className="text-gray-600">
+                  Real-time emotion analysis from connected students
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {!isSessionActive ? (
-                  <div className="text-center py-12 text-muted-foreground">
-                    <Video className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p>Start a session to begin monitoring student emotions</p>
+                  <div className="text-center py-16 text-gray-500">
+                    <Video className="h-16 w-16 mx-auto mb-4 opacity-30" />
+                    <p className="text-lg">Start a session to begin monitoring student emotions</p>
                   </div>
                 ) : (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {students.length === 0 ? (
-                      <div className="col-span-2 text-center py-8 text-muted-foreground">
-                        <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                        <p>No students added yet</p>
-                        <p className="text-xs">Add students to begin emotion monitoring</p>
-                      </div>
-                    ) : (
-                      students.map((student) => {
-                        const emotion = student.latest_emotion?.emotion || 'unknown';
-                        const confidence = student.latest_emotion?.confidence || 0;
-                        const lastUpdate = student.latest_emotion?.timestamp 
-                          ? new Date(student.latest_emotion.timestamp)
-                          : new Date(student.joined_at);
+                  <div className="space-y-6">
+                    {/* Webcam View */}
+                    <div className="animate-fade-in">
+                      <WebcamView 
+                        isActive={isSessionActive && isCameraOn} 
+                        onToggle={() => setIsCameraOn(!isCameraOn)} 
+                      />
+                      {isSessionActive && isCameraOn && (
+                        <div className="text-center mt-4">
+                          <div className="inline-flex items-center space-x-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-full text-sm font-medium animate-pulse">
+                            <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                            <span>Analyzing emotions...</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
-                        return (
-                          <div key={student.id} className="flex items-center space-x-3 p-3 rounded-lg border bg-card/50">
-                            <Avatar>
-                              <AvatarFallback>
-                                {student.name.split(' ').map(n => n[0]).join('')}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1">
-                              <div className="flex items-center justify-between">
-                                <p className="font-medium">{student.name}</p>
-                                <div className="flex items-center space-x-2">
-                                  <div className={`w-3 h-3 rounded-full ${student.is_connected ? 'bg-green-500' : 'bg-gray-400'}`} />
-                                  {student.latest_emotion && (
-                                    <>
-                                      {getEmotionIcon(emotion)}
-                                      <Badge 
-                                        variant="secondary" 
-                                        className={`${getEmotionColor(emotion)} text-white border-none`}
-                                      >
-                                        {emotion}
-                                      </Badge>
-                                    </>
-                                  )}
+                    {/* Student Emotion Grid */}
+                    <div className="space-y-3">
+                      {students.length === 0 ? (
+                        <div className="text-center py-8 text-gray-500">
+                          <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                          <p>No students added yet</p>
+                          <p className="text-xs">Add students to begin emotion monitoring</p>
+                        </div>
+                      ) : (
+                        students.map((student) => {
+                          const emotion = student.latest_emotion?.emotion || 'neutral';
+                          const confidence = student.latest_emotion?.confidence || 0;
+                          const lastUpdate = student.latest_emotion?.timestamp 
+                            ? new Date(student.latest_emotion.timestamp)
+                            : new Date(student.joined_at);
+
+                          return (
+                            <div key={student.id} className="flex items-center space-x-4 p-4 rounded-2xl border bg-gray-50/50 hover:bg-gray-50 transition-colors">
+                              <Avatar className="h-12 w-12">
+                                <AvatarFallback className="bg-blue-100 text-blue-700 font-semibold">
+                                  {student.name.split(' ').map(n => n[0]).join('')}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1">
+                                <div className="flex items-center justify-between">
+                                  <p className="font-semibold text-gray-900">{student.name}</p>
+                                  <div className="flex items-center space-x-2">
+                                    <div className={`w-3 h-3 rounded-full ${student.is_connected ? 'bg-green-500' : 'bg-gray-400'}`} />
+                                    {student.latest_emotion && (
+                                      <>
+                                        {getEmotionIcon(emotion)}
+                                        <Badge 
+                                          variant="secondary" 
+                                          className={`${getEmotionColor(emotion)} text-white border-none rounded-full px-3`}
+                                        >
+                                          {emotion}
+                                        </Badge>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center justify-between mt-2">
+                                  <p className="text-sm text-gray-600">
+                                    {student.latest_emotion 
+                                      ? `Confidence: ${Math.round(confidence * 100)}%`
+                                      : 'No emotion data yet'
+                                    }
+                                  </p>
+                                  <p className="text-sm text-gray-500">
+                                    {lastUpdate.toLocaleTimeString()}
+                                  </p>
                                 </div>
                               </div>
-                              <div className="flex items-center justify-between mt-1">
-                                <p className="text-xs text-muted-foreground">
-                                  {student.latest_emotion 
-                                    ? `Confidence: ${Math.round(confidence * 100)}%`
-                                    : 'No emotion data yet'
-                                  }
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  {lastUpdate.toLocaleTimeString()}
-                                </p>
-                              </div>
                             </div>
-                          </div>
-                        );
-                      })
-                    )}
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
                 )}
               </CardContent>
             </Card>
           </div>
 
-          {/* Sidebar - Analytics & Alerts */}
-          <div className="space-y-6">
+          {/* Right Column - Overview, Alerts, Quick Actions */}
+          <div className="lg:col-span-3 space-y-6">
             {/* Class Overview */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Class Overview</CardTitle>
+            <Card className="rounded-2xl shadow-md border-0 bg-white">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-lg font-semibold text-gray-900">Class Overview</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span>Overall Mood</span>
-                    <Badge variant="outline">{getOverallMood()}</Badge>
+                  <div className="flex items-center justify-between text-sm mb-4">
+                    <span className="text-gray-600">Overall Mood:</span>
+                    <Badge variant="outline" className="rounded-full font-medium">
+                      {getOverallMood()}
+                    </Badge>
                   </div>
                 </div>
                 <Separator />
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {(() => {
                     const counts = getEmotionCounts();
                     return (
                       <>
                         <div className="flex justify-between text-sm">
-                          <span>Engaged</span>
-                          <span className="text-green-600">{counts.engaged}</span>
+                          <span className="text-gray-700">Engaged</span>
+                          <span className="text-green-600 font-semibold">{counts.engaged}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span>Confused</span>
-                          <span className="text-yellow-600">{counts.confused}</span>
+                          <span className="text-gray-700">Confused</span>
+                          <span className="text-yellow-600 font-semibold">{counts.confused}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span>Bored</span>
-                          <span className="text-red-600">{counts.bored}</span>
+                          <span className="text-gray-700">Bored</span>
+                          <span className="text-red-600 font-semibold">{counts.bored}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span>Excited</span>
-                          <span className="text-blue-600">{counts.excited}</span>
+                          <span className="text-gray-700">Excited</span>
+                          <span className="text-blue-600 font-semibold">{counts.excited}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                          <span>Frustrated</span>
-                          <span className="text-orange-600">{counts.frustrated}</span>
+                          <span className="text-gray-700">Frustrated</span>
+                          <span className="text-orange-600 font-semibold">{counts.frustrated}</span>
                         </div>
                       </>
                     );
@@ -603,29 +641,29 @@ const Dashboard = () => {
               </CardContent>
             </Card>
 
-            {/* Alerts */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
+            {/* Active Alerts */}
+            <Card className="rounded-2xl shadow-md border-0 bg-white">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center space-x-2 text-lg font-semibold text-gray-900">
                   <AlertTriangle className="h-5 w-5 text-orange-500" />
                   <span>Active Alerts</span>
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {!isSessionActive ? (
-                  <p className="text-sm text-muted-foreground">No active session</p>
+                  <p className="text-sm text-gray-500">No active session</p>
                 ) : alerts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No active alerts</p>
+                  <p className="text-sm text-gray-500">No active alerts</p>
                 ) : (
                   <div className="space-y-3">
                     {alerts.map((alert) => (
                       <div 
                         key={alert.id}
-                        className={`p-3 rounded-lg border cursor-pointer hover:opacity-80 ${
-                          alert.alert_type === 'confusion' ? 'bg-yellow-500/10 border-yellow-500/20' :
-                          alert.alert_type === 'boredom' ? 'bg-red-500/10 border-red-500/20' :
-                          alert.alert_type === 'frustration' ? 'bg-orange-500/10 border-orange-500/20' :
-                          'bg-blue-500/10 border-blue-500/20'
+                        className={`p-3 rounded-xl border cursor-pointer hover:opacity-80 transition-opacity ${
+                          alert.alert_type === 'confusion' ? 'bg-yellow-50 border-yellow-200' :
+                          alert.alert_type === 'boredom' ? 'bg-red-50 border-red-200' :
+                          alert.alert_type === 'frustration' ? 'bg-orange-50 border-orange-200' :
+                          'bg-blue-50 border-blue-200'
                         }`}
                         onClick={() => markAlertAsRead(alert.id)}
                       >
@@ -634,11 +672,11 @@ const Dashboard = () => {
                           {alert.alert_type === 'boredom' && <TrendingUp className="h-4 w-4 text-red-600 mt-0.5 rotate-180" />}
                           {alert.alert_type === 'frustration' && <AlertTriangle className="h-4 w-4 text-orange-600 mt-0.5" />}
                           <div className="flex-1">
-                            <p className="text-sm font-medium capitalize">{alert.alert_type} Alert</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm font-medium capitalize text-gray-900">{alert.alert_type} Alert</p>
+                            <p className="text-xs text-gray-600">
                               {alert.message}
                             </p>
-                            <p className="text-xs text-muted-foreground mt-1">
+                            <p className="text-xs text-gray-500 mt-1">
                               {new Date(alert.created_at).toLocaleTimeString()}
                             </p>
                           </div>
@@ -651,19 +689,38 @@ const Dashboard = () => {
             </Card>
 
             {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
+            <Card className="rounded-2xl shadow-md border-0 bg-white">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-lg font-semibold text-gray-900">Quick Actions</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
-                <Button variant="outline" size="sm" className="w-full" disabled={!isSessionActive}>
-                  Take Screenshot
+              <CardContent className="space-y-3">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full rounded-xl text-gray-700 hover:text-gray-900" 
+                  disabled={!isSessionActive}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Download Report
                 </Button>
-                <Button variant="outline" size="sm" className="w-full" disabled={!isSessionActive}>
-                  Export Report
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full rounded-xl text-gray-700 hover:text-gray-900" 
+                  disabled={!isSessionActive}
+                  onClick={endSession}
+                >
+                  <VideoOff className="h-4 w-4 mr-2" />
+                  End Session
                 </Button>
-                <Button variant="outline" size="sm" className="w-full" disabled={!isSessionActive}>
-                  Send Engagement Prompt
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="w-full rounded-xl text-gray-700 hover:text-gray-900" 
+                  disabled={!isSessionActive}
+                >
+                  <History className="h-4 w-4 mr-2" />
+                  View History
                 </Button>
               </CardContent>
             </Card>
