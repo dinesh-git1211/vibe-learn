@@ -458,11 +458,13 @@ export default function Dashboard() {
       });
       navigate('/auth');
     } catch (error) {
+      console.error('Sign out error:', error);
+      // Still navigate to auth page even if there's an error
       toast({
-        title: "Error",
-        description: "Failed to sign out",
-        variant: "destructive",
+        title: "Signed Out",
+        description: "You have been signed out",
       });
+      navigate('/auth');
     } finally {
       setLoading(false);
     }
