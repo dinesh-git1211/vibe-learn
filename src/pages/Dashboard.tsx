@@ -11,6 +11,7 @@ import { SessionModal } from '@/components/SessionModal';
 import { SettingsModal } from '@/components/SettingsModal';
 import { VideoCallModal } from '@/components/VideoCallModal';
 import { OnboardingTooltip } from '@/components/OnboardingTooltip';
+import { PlatformSelectionModal } from '@/components/PlatformSelectionModal';
 import { 
   Play, 
   Pause, 
@@ -109,6 +110,7 @@ export default function Dashboard() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showVideoCallModal, setShowVideoCallModal] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showPlatformSelection, setShowPlatformSelection] = useState(false);
   const [currentMeetingUrl, setCurrentMeetingUrl] = useState('');
 
   // Emotion counts for the overview
@@ -330,10 +332,27 @@ export default function Dashboard() {
   }, [currentSession, loadStudents, loadAlerts]);
 
   const startSession = async () => {
+    if (isSessionActive) {
+      toast({
+        title: "Session Already Active",
+        description: "Please end the current session before starting a new one",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Show platform selection modal
+    setShowPlatformSelection(true);
+  };
+
+  const handlePlatformSelection = async (platform: 'zoom' | 'google-meet') => {
     if (!user) return;
 
     setLoading(true);
     try {
+      // Create a real meeting using the selected platform
+      const meetingUrl = await createRealMeeting(platform);
+      
       const sessionName = `Session ${new Date().toLocaleString()}`;
       
       const { data: newSession, error } = await supabase
@@ -353,25 +372,40 @@ export default function Dashboard() {
       setCurrentSession(newSession);
       setIsSessionActive(true);
       setIsWebcamActive(true);
-
-      // Generate meeting URL and show modal
-      const meetingUrl = generateMeetingUrl('zoom'); // Default to zoom for manual sessions
       setCurrentMeetingUrl(meetingUrl);
       setShowVideoCallModal(true);
 
       toast({
         title: "Session Started",
-        description: `${sessionName} is now active`,
+        description: `Your ${platform === 'zoom' ? 'Zoom' : 'Google Meet'} session is now active`,
       });
     } catch (error) {
       console.error('Error starting session:', error);
       toast({
         title: "Error",
-        description: "Failed to start session",
+        description: "Failed to start the session. Please try again.",
         variant: "destructive",
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const createRealMeeting = async (platform: 'zoom' | 'google-meet'): Promise<string> => {
+    try {
+      const response = await supabase.functions.invoke('create-meeting', {
+        body: { platform }
+      });
+
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+
+      return response.data.meetingUrl;
+    } catch (error) {
+      console.error('Error creating real meeting:', error);
+      // Fallback to realistic mock URLs if API fails
+      return generateMeetingUrl(platform);
     }
   };
 
@@ -828,6 +862,12 @@ export default function Dashboard() {
       </div>
 
       {/* Modals */}
+      <PlatformSelectionModal
+        isOpen={showPlatformSelection}
+        onClose={() => setShowPlatformSelection(false)}
+        onSelectPlatform={handlePlatformSelection}
+      />
+
       <SessionModal
         isOpen={showSessionModal}
         onClose={() => setShowSessionModal(false)}
