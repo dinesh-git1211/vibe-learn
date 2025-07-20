@@ -48,9 +48,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         .from('profiles')
         .select('*')
         .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
 
-      if (error && error.code !== 'PGRST116') {
+      if (error) {
         throw error;
       }
 
@@ -79,12 +79,40 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     
     setSaving(true);
     try {
-      const { error } = await supabase
+      // Check if profile exists first
+      const { data: existingProfile } = await supabase
         .from('profiles')
-        .upsert({
-          user_id: user.id,
-          ...profile,
-        });
+        .select('id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      let error;
+      
+      if (existingProfile) {
+        // Update existing profile
+        const result = await supabase
+          .from('profiles')
+          .update({
+            full_name: profile.full_name,
+            school_name: profile.school_name,
+            subject_area: profile.subject_area,
+            years_experience: profile.years_experience,
+          })
+          .eq('user_id', user.id);
+        error = result.error;
+      } else {
+        // Insert new profile
+        const result = await supabase
+          .from('profiles')
+          .insert({
+            user_id: user.id,
+            full_name: profile.full_name,
+            school_name: profile.school_name,
+            subject_area: profile.subject_area,
+            years_experience: profile.years_experience,
+          });
+        error = result.error;
+      }
 
       if (error) throw error;
 
