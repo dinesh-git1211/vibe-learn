@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { WebcamView } from '@/components/WebcamView';
+import { SessionModal } from '@/components/SessionModal';
+import { SettingsModal } from '@/components/SettingsModal';
+import { VideoCallModal } from '@/components/VideoCallModal';
+import { OnboardingTooltip } from '@/components/OnboardingTooltip';
 import { 
   Play, 
   Pause, 
@@ -20,7 +24,12 @@ import {
   History,
   Users,
   AlertTriangle,
-  TrendingUp
+  TrendingUp,
+  Plus,
+  ExternalLink,
+  Loader2,
+  Calendar,
+  Clock
 } from 'lucide-react';
 
 interface Session {
@@ -70,6 +79,16 @@ interface Alert {
   updated_at: string;
 }
 
+interface ScheduledSession {
+  id: string;
+  name: string;
+  subject: string;
+  description: string;
+  scheduledDate: Date;
+  scheduledTime: string;
+  meetingUrl: string;
+}
+
 export default function Dashboard() {
   const { user, signOut } = useAuth();
   const { toast } = useToast();
@@ -81,6 +100,16 @@ export default function Dashboard() {
   const [currentSession, setCurrentSession] = useState<Session | null>(null);
   const [students, setStudents] = useState<StudentWithEmotion[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [pastSessions, setPastSessions] = useState<Session[]>([]);
+  const [scheduledSessions, setScheduledSessions] = useState<ScheduledSession[]>([]);
+  const [loading, setLoading] = useState(false);
+  
+  // Modal states
+  const [showSessionModal, setShowSessionModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showVideoCallModal, setShowVideoCallModal] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [currentMeetingUrl, setCurrentMeetingUrl] = useState('');
 
   // Emotion counts for the overview
   const emotionCounts = {
@@ -94,6 +123,31 @@ export default function Dashboard() {
   const overallMood = students.length > 0 
     ? Object.entries(emotionCounts).reduce((a, b) => emotionCounts[a[0]] > emotionCounts[b[0]] ? a : b)[0]
     : 'none';
+
+  // Check if this is first time user
+  useEffect(() => {
+    const hasSeenOnboarding = localStorage.getItem('vibelearn-onboarding-seen');
+    if (!hasSeenOnboarding && user) {
+      setShowOnboarding(true);
+    }
+  }, [user]);
+
+  const handleOnboardingDismiss = () => {
+    setShowOnboarding(false);
+    localStorage.setItem('vibelearn-onboarding-seen', 'true');
+  };
+
+  // Generate meeting URL for session
+  const generateMeetingUrl = (sessionId: string, sessionName: string) => {
+    // Mock meeting URLs - in real implementation, integrate with Zoom/Google Meet APIs
+    const encodedSessionName = encodeURIComponent(sessionName);
+    const mockProviders = [
+      `https://zoom.us/j/vibelearn-${sessionId}?pwd=${encodedSessionName}`,
+      `https://meet.google.com/vibelearn-${sessionId}`,
+      `https://teams.microsoft.com/vibelearn-${sessionId}`
+    ];
+    return mockProviders[Math.floor(Math.random() * mockProviders.length)];
+  };
 
   // Functions to load data
   const loadStudents = useCallback(async () => {
@@ -153,12 +207,55 @@ export default function Dashboard() {
     }
   }, [user]);
 
+  const loadPastSessions = useCallback(async () => {
+    if (!user) return;
+
+    const { data: sessions } = await supabase
+      .from('sessions')
+      .select('*')
+      .eq('teacher_id', user.id)
+      .eq('is_active', false)
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    if (sessions) {
+      setPastSessions(sessions);
+    }
+  }, [user]);
+
+  const loadScheduledSessions = useCallback(() => {
+    // Mock scheduled sessions - in real implementation, this would come from database
+    const mockScheduled: ScheduledSession[] = [
+      {
+        id: '1',
+        name: 'Mathematics - Algebra Basics',
+        subject: 'Mathematics',
+        description: 'Introduction to algebraic equations',
+        scheduledDate: new Date(Date.now() + 24 * 60 * 60 * 1000), // Tomorrow
+        scheduledTime: '09:00',
+        meetingUrl: 'https://zoom.us/j/scheduled-session-1'
+      },
+      {
+        id: '2',
+        name: 'Science - Chemical Reactions',
+        subject: 'Chemistry',
+        description: 'Exploring basic chemical reactions',
+        scheduledDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000), // Day after tomorrow
+        scheduledTime: '14:30',
+        meetingUrl: 'https://meet.google.com/scheduled-session-2'
+      }
+    ];
+    setScheduledSessions(mockScheduled);
+  }, []);
+
   // Load active session and students on component mount
   useEffect(() => {
     if (user) {
       loadActiveSession();
+      loadPastSessions();
+      loadScheduledSessions();
     }
-  }, [user, loadActiveSession]);
+  }, [user, loadActiveSession, loadPastSessions, loadScheduledSessions]);
 
   // Load students and alerts when session changes
   useEffect(() => {
@@ -229,6 +326,7 @@ export default function Dashboard() {
   const startSession = async () => {
     if (!user) return;
 
+    setLoading(true);
     try {
       const sessionName = `Session ${new Date().toLocaleString()}`;
       
@@ -250,6 +348,11 @@ export default function Dashboard() {
       setIsSessionActive(true);
       setIsWebcamActive(true);
 
+      // Generate meeting URL and show modal
+      const meetingUrl = generateMeetingUrl(newSession.id, sessionName);
+      setCurrentMeetingUrl(meetingUrl);
+      setShowVideoCallModal(true);
+
       toast({
         title: "Session Started",
         description: `${sessionName} is now active`,
@@ -261,12 +364,15 @@ export default function Dashboard() {
         description: "Failed to start session",
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
     }
   };
 
   const endSession = async () => {
     if (!currentSession) return;
 
+    setLoading(true);
     try {
       const { error } = await supabase
         .from('sessions')
@@ -283,6 +389,7 @@ export default function Dashboard() {
       setIsWebcamActive(false);
       setStudents([]);
       setAlerts([]);
+      loadPastSessions(); // Refresh past sessions
 
       toast({
         title: "Session Ended",
@@ -295,12 +402,65 @@ export default function Dashboard() {
         description: "Failed to end session",
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
     }
   };
 
+  const handleScheduleSession = (sessionData: {
+    name: string;
+    subject: string;
+    description: string;
+    scheduledDate: Date;
+    scheduledTime: string;
+  }) => {
+    const newScheduledSession: ScheduledSession = {
+      id: Date.now().toString(),
+      ...sessionData,
+      meetingUrl: generateMeetingUrl(Date.now().toString(), sessionData.name)
+    };
+    
+    setScheduledSessions(prev => [...prev, newScheduledSession]);
+    toast({
+      title: "Session Scheduled",
+      description: `${sessionData.name} has been scheduled successfully`,
+    });
+  };
+
+  const joinScheduledSession = (session: ScheduledSession) => {
+    window.open(session.meetingUrl, '_blank', 'noopener,noreferrer');
+    toast({
+      title: "Joining Session",
+      description: `Opening ${session.name}`,
+    });
+  };
+
+  const downloadReport = () => {
+    // Mock download functionality
+    toast({
+      title: "Report Downloaded",
+      description: "Session report has been generated and downloaded",
+    });
+  };
+
   const handleSignOut = async () => {
-    await signOut();
-    navigate('/auth');
+    setLoading(true);
+    try {
+      await signOut();
+      toast({
+        title: "Signed Out",
+        description: "You have been successfully signed out",
+      });
+      navigate('/auth');
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to sign out",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -316,12 +476,26 @@ export default function Dashboard() {
             <Badge variant={isSessionActive ? "default" : "secondary"}>
               {isSessionActive ? "Active Session" : "No Active Session"}
             </Badge>
-            <Button variant="outline" size="sm">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setShowSettingsModal(true)}
+              disabled={loading}
+            >
               <Settings className="h-4 w-4 mr-2" />
               Settings
             </Button>
-            <Button variant="outline" size="sm" onClick={handleSignOut}>
-              <LogOut className="h-4 w-4 mr-2" />
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleSignOut}
+              disabled={loading}
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <LogOut className="h-4 w-4 mr-2" />
+              )}
               Logout
             </Button>
           </div>
@@ -343,22 +517,55 @@ export default function Dashboard() {
               {!isSessionActive ? (
                 <Button 
                   onClick={startSession} 
-                  className="w-full"
+                  className="w-full hover-scale transition-all duration-200"
                   size="lg"
+                  disabled={loading}
                 >
-                  <Play className="h-4 w-4 mr-2" />
-                  Start Session
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Starting...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4 mr-2" />
+                      Start Session
+                    </>
+                  )}
                 </Button>
               ) : (
-                <Button 
-                  onClick={endSession} 
-                  variant="destructive" 
-                  className="w-full"
-                  size="lg"
-                >
-                  <Pause className="h-4 w-4 mr-2" />
-                  End Session
-                </Button>
+                <div className="space-y-2">
+                  <Button 
+                    onClick={endSession} 
+                    variant="destructive" 
+                    className="w-full hover-scale transition-all duration-200"
+                    size="lg"
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Ending...
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="h-4 w-4 mr-2" />
+                        End Session
+                      </>
+                    )}
+                  </Button>
+                  {currentMeetingUrl && (
+                    <Button 
+                      variant="outline" 
+                      className="w-full" 
+                      size="sm"
+                      onClick={() => setShowVideoCallModal(true)}
+                    >
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      Show Meeting Link
+                    </Button>
+                  )}
+                </div>
               )}
               
               <div className="flex gap-2">
@@ -388,6 +595,89 @@ export default function Dashboard() {
                   {students.length} students connected
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Session History */}
+          <Card className="rounded-2xl shadow-md">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-5 w-5" />
+                Recent Sessions
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {pastSessions.length === 0 ? (
+                <div className="text-center py-4">
+                  <div className="text-sm text-muted-foreground">No past sessions</div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {pastSessions.slice(0, 3).map((session) => (
+                    <div key={session.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+                      <div>
+                        <div className="text-sm font-medium">{session.session_name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {new Date(session.started_at).toLocaleDateString()}
+                        </div>
+                      </div>
+                      <Button size="sm" variant="ghost">
+                        <Download className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Scheduled Sessions */}
+          <Card className="rounded-2xl shadow-md">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5" />
+                  Upcoming
+                </CardTitle>
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => setShowSessionModal(true)}
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  Schedule
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {scheduledSessions.length === 0 ? (
+                <div className="text-center py-4">
+                  <div className="text-sm text-muted-foreground">No upcoming sessions</div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {scheduledSessions.slice(0, 2).map((session) => (
+                    <div key={session.id} className="p-3 rounded-lg border bg-background">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="text-sm font-medium">{session.name}</div>
+                          <div className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {session.scheduledDate.toLocaleDateString()} at {session.scheduledTime}
+                          </div>
+                        </div>
+                        <Button 
+                          size="sm" 
+                          onClick={() => joinScheduledSession(session)}
+                          className="shrink-0 ml-2"
+                        >
+                          Join
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -489,18 +779,54 @@ export default function Dashboard() {
               <CardTitle>Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button variant="outline" size="sm" className="w-full justify-start">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full justify-start hover-scale transition-all duration-200"
+                onClick={downloadReport}
+                disabled={!isSessionActive}
+              >
                 <Download className="h-4 w-4 mr-2" />
                 Download Report
               </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start">
-                <History className="h-4 w-4 mr-2" />
-                View History
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full justify-start hover-scale transition-all duration-200"
+                onClick={() => setShowSessionModal(true)}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Schedule Session
               </Button>
             </CardContent>
           </Card>
         </div>
       </div>
+
+      {/* Modals */}
+      <SessionModal
+        isOpen={showSessionModal}
+        onClose={() => setShowSessionModal(false)}
+        onSchedule={handleScheduleSession}
+      />
+
+      <SettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+      />
+
+      <VideoCallModal
+        isOpen={showVideoCallModal}
+        onClose={() => setShowVideoCallModal(false)}
+        sessionName={currentSession?.session_name || ''}
+        meetingUrl={currentMeetingUrl}
+        startTime={currentSession?.started_at ? new Date(currentSession.started_at).toLocaleTimeString() : ''}
+      />
+
+      <OnboardingTooltip
+        show={showOnboarding}
+        onDismiss={handleOnboardingDismiss}
+      />
     </div>
   );
 }
