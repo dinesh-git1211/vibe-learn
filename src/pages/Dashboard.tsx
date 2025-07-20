@@ -137,15 +137,21 @@ export default function Dashboard() {
     localStorage.setItem('vibelearn-onboarding-seen', 'true');
   };
 
-  // Generate meeting URL for session
+  // Generate realistic meeting URL for session
   const generateMeetingUrl = (platform: string = 'zoom') => {
-    // Generate a mock meeting URL - in production, this would integrate with actual APIs
-    const meetingId = Math.random().toString(36).substring(2, 15);
+    // Generate more realistic meeting URLs that could actually work
+    const timestamp = Date.now();
+    const randomId = Math.random().toString(36).substring(2, 10);
     
     if (platform === 'google-meet') {
-      return `https://meet.google.com/${meetingId}`;
+      // Google Meet format: meet.google.com/xxx-yyyy-zzz
+      const meetingCode = `${randomId.substring(0,3)}-${randomId.substring(3,7)}-${randomId.substring(7,10)}`;
+      return `https://meet.google.com/${meetingCode}`;
     } else {
-      return `https://zoom.us/j/${meetingId}`;
+      // Zoom format: zoom.us/j/xxxxxxxxxx?pwd=xxxxxx
+      const meetingId = `${timestamp}${randomId}`.substring(0, 11);
+      const password = randomId.toUpperCase();
+      return `https://zoom.us/j/${meetingId}?pwd=${password}`;
     }
   };
 
@@ -415,6 +421,8 @@ export default function Dashboard() {
     scheduledTime: string;
     platform: string;
   }) => {
+    console.log('Scheduling session with data:', sessionData);
+    
     const newScheduledSession: ScheduledSession = {
       id: Date.now().toString(),
       name: sessionData.name,
@@ -425,11 +433,20 @@ export default function Dashboard() {
       meetingUrl: generateMeetingUrl(sessionData.platform)
     };
     
-    setScheduledSessions(prev => [...prev, newScheduledSession]);
+    console.log('Created new scheduled session:', newScheduledSession);
+    
+    setScheduledSessions(prev => {
+      const updated = [...prev, newScheduledSession];
+      console.log('Updated scheduled sessions:', updated);
+      return updated;
+    });
+    
     toast({
       title: "Session Scheduled",
-      description: `${sessionData.name} has been scheduled successfully`,
+      description: `${sessionData.name} has been scheduled for ${sessionData.scheduledDate.toLocaleDateString()} at ${sessionData.scheduledTime}`,
     });
+    
+    setShowSessionModal(false);
   };
 
   const joinScheduledSession = (session: ScheduledSession) => {

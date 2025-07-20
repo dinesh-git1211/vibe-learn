@@ -34,6 +34,8 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    console.log('Form submitted with data:', { sessionName, subject, scheduledDate, scheduledTime, platform });
+    
     if (sessionName && subject && scheduledDate && scheduledTime) {
       onSchedule({
         name: sessionName,
@@ -51,6 +53,8 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
       setScheduledTime('');
       setPlatform('zoom');
       onClose();
+    } else {
+      console.log('Form validation failed:', { sessionName, subject, scheduledDate, scheduledTime });
     }
   };
 
