@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { CalendarIcon, Clock } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CalendarIcon, Clock, Video } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +20,7 @@ interface SessionModalProps {
     description: string;
     scheduledDate: Date;
     scheduledTime: string;
+    platform: string;
   }) => void;
 }
 
@@ -28,6 +30,7 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
   const [description, setDescription] = useState('');
   const [scheduledDate, setScheduledDate] = useState<Date>();
   const [scheduledTime, setScheduledTime] = useState('');
+  const [platform, setPlatform] = useState('zoom');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,6 +41,7 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
         description,
         scheduledDate,
         scheduledTime,
+        platform,
       });
       // Reset form
       setSessionName('');
@@ -45,6 +49,7 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
       setDescription('');
       setScheduledDate(undefined);
       setScheduledTime('');
+      setPlatform('zoom');
       onClose();
     }
   };
@@ -128,6 +133,22 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
                 required
               />
             </div>
+          </div>
+          
+          <div>
+            <Label htmlFor="platform">Meeting Platform</Label>
+            <Select value={platform} onValueChange={setPlatform}>
+              <SelectTrigger className="w-full">
+                <div className="flex items-center">
+                  <Video className="mr-2 h-4 w-4" />
+                  <SelectValue placeholder="Choose platform" />
+                </div>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="zoom">Zoom</SelectItem>
+                <SelectItem value="google-meet">Google Meet</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           
           <div className="flex gap-2 pt-4">

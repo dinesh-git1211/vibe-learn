@@ -138,15 +138,15 @@ export default function Dashboard() {
   };
 
   // Generate meeting URL for session
-  const generateMeetingUrl = (sessionId: string, sessionName: string) => {
-    // Mock meeting URLs - in real implementation, integrate with Zoom/Google Meet APIs
-    const encodedSessionName = encodeURIComponent(sessionName);
-    const mockProviders = [
-      `https://zoom.us/j/vibelearn-${sessionId}?pwd=${encodedSessionName}`,
-      `https://meet.google.com/vibelearn-${sessionId}`,
-      `https://teams.microsoft.com/vibelearn-${sessionId}`
-    ];
-    return mockProviders[Math.floor(Math.random() * mockProviders.length)];
+  const generateMeetingUrl = (platform: string = 'zoom') => {
+    // Generate a mock meeting URL - in production, this would integrate with actual APIs
+    const meetingId = Math.random().toString(36).substring(2, 15);
+    
+    if (platform === 'google-meet') {
+      return `https://meet.google.com/${meetingId}`;
+    } else {
+      return `https://zoom.us/j/${meetingId}`;
+    }
   };
 
   // Functions to load data
@@ -349,7 +349,7 @@ export default function Dashboard() {
       setIsWebcamActive(true);
 
       // Generate meeting URL and show modal
-      const meetingUrl = generateMeetingUrl(newSession.id, sessionName);
+      const meetingUrl = generateMeetingUrl('zoom'); // Default to zoom for manual sessions
       setCurrentMeetingUrl(meetingUrl);
       setShowVideoCallModal(true);
 
@@ -413,11 +413,16 @@ export default function Dashboard() {
     description: string;
     scheduledDate: Date;
     scheduledTime: string;
+    platform: string;
   }) => {
     const newScheduledSession: ScheduledSession = {
       id: Date.now().toString(),
-      ...sessionData,
-      meetingUrl: generateMeetingUrl(Date.now().toString(), sessionData.name)
+      name: sessionData.name,
+      subject: sessionData.subject,
+      description: sessionData.description,
+      scheduledDate: sessionData.scheduledDate,
+      scheduledTime: sessionData.scheduledTime,
+      meetingUrl: generateMeetingUrl(sessionData.platform)
     };
     
     setScheduledSessions(prev => [...prev, newScheduledSession]);
