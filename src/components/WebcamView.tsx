@@ -13,6 +13,16 @@ export const WebcamView = ({ isActive, onToggle }: WebcamViewProps) => {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
+  const stopWebcam = useCallback(() => {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, [stream]);
+
   useEffect(() => {
     if (isActive) {
       startWebcam();
@@ -41,15 +51,6 @@ export const WebcamView = ({ isActive, onToggle }: WebcamViewProps) => {
     }
   };
 
-  const stopWebcam = useCallback(() => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-      setStream(null);
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-  }, [stream]);
 
   if (!isActive) {
     return null;

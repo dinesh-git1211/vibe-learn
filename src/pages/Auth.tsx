@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,8 +10,16 @@ import { Loader2, GraduationCap } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 
 export default function Auth() {
-  const { signIn, signUp } = useAuth();
+  const { user, signIn, signUp } = useAuth();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+
+  // Redirect to dashboard if user is already authenticated
+  useEffect(() => {
+    if (user) {
+      navigate('/dashboard');
+    }
+  }, [user, navigate]);
 
   const [signInData, setSignInData] = useState({
     email: '',
@@ -42,6 +51,7 @@ export default function Auth() {
         title: "Welcome back!",
         description: "You've been signed in successfully.",
       });
+      // Redirect will happen automatically via useEffect when user state updates
     }
     setLoading(false);
   };
@@ -88,8 +98,9 @@ export default function Auth() {
     } else {
       toast({
         title: "Welcome to VibeLearn!",
-        description: "Your teacher account has been created successfully. Please check your email to verify your account.",
+        description: "Your teacher account has been created successfully.",
       });
+      // Redirect will happen automatically via useEffect when user state updates
     }
     setLoading(false);
   };
