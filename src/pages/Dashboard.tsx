@@ -598,39 +598,6 @@ export default function Dashboard() {
             </CardContent>
           </Card>
 
-          {/* Session History */}
-          <Card className="rounded-2xl shadow-md">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <History className="h-5 w-5" />
-                Recent Sessions
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {pastSessions.length === 0 ? (
-                <div className="text-center py-4">
-                  <div className="text-sm text-muted-foreground">No past sessions</div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {pastSessions.slice(0, 3).map((session) => (
-                    <div key={session.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
-                      <div>
-                        <div className="text-sm font-medium">{session.session_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {new Date(session.started_at).toLocaleDateString()}
-                        </div>
-                      </div>
-                      <Button size="sm" variant="ghost">
-                        <Download className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
           {/* Scheduled Sessions */}
           <Card className="rounded-2xl shadow-md">
             <CardHeader>
@@ -674,6 +641,39 @@ export default function Dashboard() {
                           Join
                         </Button>
                       </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Session History */}
+          <Card className="rounded-2xl shadow-md">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-5 w-5" />
+                Recent Sessions
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {pastSessions.length === 0 ? (
+                <div className="text-center py-4">
+                  <div className="text-sm text-muted-foreground">No past sessions</div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {pastSessions.slice(0, 3).map((session) => (
+                    <div key={session.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+                      <div>
+                        <div className="text-sm font-medium">{session.session_name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {new Date(session.started_at).toLocaleDateString()}
+                        </div>
+                      </div>
+                      <Button size="sm" variant="ghost">
+                        <Download className="h-3 w-3" />
+                      </Button>
                     </div>
                   ))}
                 </div>
