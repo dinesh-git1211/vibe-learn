@@ -34,28 +34,54 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Form submitted with data:', { sessionName, subject, scheduledDate, scheduledTime, platform });
+    console.log('=== FORM SUBMISSION STARTED ===');
+    console.log('Form data:', { 
+      sessionName, 
+      subject, 
+      description,
+      scheduledDate, 
+      scheduledTime, 
+      platform 
+    });
     
-    if (sessionName && subject && scheduledDate && scheduledTime) {
-      onSchedule({
-        name: sessionName,
-        subject,
-        description,
-        scheduledDate,
-        scheduledTime,
-        platform,
-      });
-      // Reset form
-      setSessionName('');
-      setSubject('');
-      setDescription('');
-      setScheduledDate(undefined);
-      setScheduledTime('');
-      setPlatform('zoom');
-      onClose();
-    } else {
-      console.log('Form validation failed:', { sessionName, subject, scheduledDate, scheduledTime });
+    // Check each required field
+    if (!sessionName) {
+      console.log('Validation failed: sessionName is empty');
+      return;
     }
+    if (!subject) {
+      console.log('Validation failed: subject is empty');
+      return;
+    }
+    if (!scheduledDate) {
+      console.log('Validation failed: scheduledDate is empty');
+      return;
+    }
+    if (!scheduledTime) {
+      console.log('Validation failed: scheduledTime is empty');
+      return;
+    }
+    
+    console.log('All validation passed, calling onSchedule...');
+    onSchedule({
+      name: sessionName,
+      subject,
+      description,
+      scheduledDate,
+      scheduledTime,
+      platform,
+    });
+    
+    console.log('onSchedule called, resetting form...');
+    // Reset form
+    setSessionName('');
+    setSubject('');
+    setDescription('');
+    setScheduledDate(undefined);
+    setScheduledTime('');
+    setPlatform('zoom');
+    onClose();
+    console.log('=== FORM SUBMISSION COMPLETED ===');
   };
 
   return (
@@ -159,7 +185,11 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
             <Button type="button" variant="outline" onClick={onClose} className="flex-1">
               Cancel
             </Button>
-            <Button type="submit" className="flex-1">
+            <Button 
+              type="submit" 
+              className="flex-1"
+              onClick={() => console.log('Schedule button clicked!')}
+            >
               Schedule Session
             </Button>
           </div>
