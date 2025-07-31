@@ -44,67 +44,12 @@ serve(async (req) => {
 })
 
 async function createZoomMeeting(): Promise<string> {
-  const zoomApiKey = Deno.env.get('ZOOM_API_KEY')
-  const zoomApiSecret = Deno.env.get('ZOOM_API_SECRET')
-  const zoomAccountId = Deno.env.get('ZOOM_ACCOUNT_ID')
-
-  if (!zoomApiKey || !zoomApiSecret || !zoomAccountId) {
-    throw new Error('Zoom API credentials not configured')
-  }
-
-  // Get OAuth token
-  const tokenResponse = await fetch('https://zoom.us/oauth/token', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Basic ${btoa(`${zoomApiKey}:${zoomApiSecret}`)}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: 'grant_type=account_credentials&account_id=' + zoomAccountId,
-  })
-
-  if (!tokenResponse.ok) {
-    throw new Error('Failed to get Zoom OAuth token')
-  }
-
-  const tokenData = await tokenResponse.json()
-  const accessToken = tokenData.access_token
-
-  // Create meeting using the specific user email
-  const meetingResponse = await fetch('https://api.zoom.us/v2/users/sirvidineshk@gmail.com/meetings', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      topic: 'VibeLearn Teaching Session',
-      type: 2, // Scheduled meeting (more compatible)
-      start_time: new Date().toISOString(),
-      duration: 60, // 60 minutes
-      timezone: 'UTC',
-      settings: {
-        host_video: true,
-        participant_video: true,
-        join_before_host: true, // Allow participants to join before host
-        mute_upon_entry: false,
-        watermark: false,
-        use_pmi: false,
-        approval_type: 0, // Automatically approve
-        audio: 'both',
-        auto_recording: 'none',
-        alternative_hosts: '',
-        close_registration: false,
-        waiting_room: false, // Disable waiting room for easier access
-      },
-    }),
-  })
-
-  if (!meetingResponse.ok) {
-    throw new Error('Failed to create Zoom meeting')
-  }
-
-  const meetingData = await meetingResponse.json()
-  return meetingData.join_url
+  // Use the existing Zoom meeting details provided by the user
+  // Meeting ID: 8623525254, Passcode: 06wBrk
+  const meetingUrl = 'https://us05web.zoom.us/j/8623525254?pwd=SCUUa5RrxuaNmCnXq9XYa7lvUmX1qJ.1'
+  
+  console.log('Using existing Zoom meeting:', meetingUrl)
+  return meetingUrl
 }
 
 async function createGoogleMeet(): Promise<string> {
