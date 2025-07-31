@@ -78,17 +78,23 @@ async function createZoomMeeting(): Promise<string> {
     },
     body: JSON.stringify({
       topic: 'VibeLearn Teaching Session',
-      type: 1, // Instant meeting
+      type: 2, // Scheduled meeting (more compatible)
+      start_time: new Date().toISOString(),
+      duration: 60, // 60 minutes
+      timezone: 'UTC',
       settings: {
         host_video: true,
         participant_video: true,
-        join_before_host: false,
-        mute_upon_entry: true,
+        join_before_host: true, // Allow participants to join before host
+        mute_upon_entry: false,
         watermark: false,
         use_pmi: false,
-        approval_type: 0,
+        approval_type: 0, // Automatically approve
         audio: 'both',
         auto_recording: 'none',
+        alternative_hosts: '',
+        close_registration: false,
+        waiting_room: false, // Disable waiting room for easier access
       },
     }),
   })
