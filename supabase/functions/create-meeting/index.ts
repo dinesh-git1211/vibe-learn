@@ -69,8 +69,8 @@ async function createZoomMeeting(): Promise<string> {
   const tokenData = await tokenResponse.json()
   const accessToken = tokenData.access_token
 
-  // Create meeting
-  const meetingResponse = await fetch('https://api.zoom.us/v2/users/me/meetings', {
+  // Create meeting using the specific user email
+  const meetingResponse = await fetch('https://api.zoom.us/v2/users/sirvidineshk@gmail.com/meetings', {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${accessToken}`,
