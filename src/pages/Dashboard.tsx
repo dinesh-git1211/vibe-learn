@@ -12,6 +12,7 @@ import { SettingsModal } from '@/components/SettingsModal';
 import { VideoCallModal } from '@/components/VideoCallModal';
 import { OnboardingTooltip } from '@/components/OnboardingTooltip';
 import { PlatformSelectionModal } from '@/components/PlatformSelectionModal';
+import EmotionMonitor from '@/components/EmotionMonitor';
 import { 
   Play, 
   Pause, 
@@ -750,26 +751,14 @@ export default function Dashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {!isSessionActive ? (
-                <div className="text-center py-12">
-                  <div className="text-muted-foreground mb-4">
-                    Start a session to begin monitoring student emotions
-                  </div>
-                  <div className="w-32 h-32 mx-auto bg-muted rounded-lg flex items-center justify-center">
-                    <Video className="h-12 w-12 text-muted-foreground" />
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <WebcamView 
-                    isActive={isWebcamActive} 
-                    onToggle={() => setIsWebcamActive(!isWebcamActive)} 
-                  />
-                  <div className="text-center text-lg font-medium animate-pulse">
-                    Analyzing student emotions...
-                  </div>
-                </div>
-              )}
+              <EmotionMonitor 
+                sessionId={currentSession?.id || ''}
+                isActive={isSessionActive}
+                onEmotionUpdate={(emotions) => {
+                  // Update the emotion counts in real-time
+                  console.log('Emotion update:', emotions);
+                }}
+              />
             </CardContent>
           </Card>
         </div>
