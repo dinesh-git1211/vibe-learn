@@ -682,7 +682,7 @@ export default function Dashboard() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {scheduledSessions.slice(0, 2).map((session) => (
+                  {scheduledSessions.map((session) => (
                     <div key={session.id} className="p-3 rounded-lg border bg-background">
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
@@ -690,6 +690,9 @@ export default function Dashboard() {
                           <div className="text-xs text-muted-foreground flex items-center gap-1">
                             <Clock className="h-3 w-3" />
                             {session.scheduledDate.toLocaleDateString()} at {session.scheduledTime}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            Subject: {session.subject}
                           </div>
                         </div>
                         <div className="flex items-center gap-1">
@@ -712,19 +715,17 @@ export default function Dashboard() {
                       </div>
                     </div>
                   ))}
-                  {scheduledSessions.length > 2 && (
-                    <div className="text-center pt-2">
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => setShowSessionModal(true)}
-                        className="text-xs"
-                      >
-                        <Plus className="h-3 w-3 mr-1" />
-                        Add More Sessions
-                      </Button>
-                    </div>
-                  )}
+                  <div className="text-center pt-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => setShowSessionModal(true)}
+                      className="text-xs w-full"
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      Add New Session
+                    </Button>
+                  </div>
                 </div>
               )}
             </CardContent>
