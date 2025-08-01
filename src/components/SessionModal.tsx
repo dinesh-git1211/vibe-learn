@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -89,6 +89,9 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Schedule New Session</DialogTitle>
+          <DialogDescription>
+            Fill in the details below to schedule a new teaching session.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
