@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2, GraduationCap } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { validateEmail, validatePassword, sanitizeInput } from '@/utils/validation';
 
 export default function Auth() {
   const { user, signIn, signUp } = useAuth();
@@ -59,6 +60,27 @@ export default function Auth() {
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Validate and sanitize inputs
+    const emailValidation = validateEmail(signUpData.email);
+    if (!emailValidation.isValid) {
+      toast({
+        title: "Invalid Email",
+        description: emailValidation.error,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const passwordValidation = validatePassword(signUpData.password);
+    if (!passwordValidation.isValid) {
+      toast({
+        title: "Invalid Password",
+        description: passwordValidation.error,
+        variant: "destructive",
+      });
+      return;
+    }
+    
     if (signUpData.password !== signUpData.confirmPassword) {
       toast({
         title: "Password mismatch",
@@ -68,18 +90,10 @@ export default function Auth() {
       return;
     }
 
-    if (signUpData.password.length < 6) {
-      toast({
-        title: "Password too short",
-        description: "Password must be at least 6 characters long.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setLoading(true);
 
-    const { error } = await signUp(signUpData.email, signUpData.password, signUpData.fullName);
+    const sanitizedFullName = sanitizeInput(signUpData.fullName);
+    const { error } = await signUp(signUpData.email, signUpData.password, sanitizedFullName);
 
     if (error) {
       if (error.message.includes('User already registered')) {

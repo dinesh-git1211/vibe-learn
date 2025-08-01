@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CalendarIcon, Clock, Video } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { validateSessionName, sanitizeInput } from '@/utils/validation';
+import { toast } from '@/hooks/use-toast';
 
 interface SessionModalProps {
   isOpen: boolean;
@@ -34,45 +36,56 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('=== FORM SUBMISSION STARTED ===');
-    console.log('Form data:', { 
-      sessionName, 
-      subject, 
-      description,
-      scheduledDate, 
-      scheduledTime, 
-      platform 
-    });
     
-    // Check each required field
-    if (!sessionName) {
-      console.log('Validation failed: sessionName is empty');
+    // Validate session name
+    const nameValidation = validateSessionName(sessionName);
+    if (!nameValidation.isValid) {
+      toast({
+        title: "Invalid Session Name",
+        description: nameValidation.error,
+        variant: "destructive",
+      });
       return;
     }
-    if (!subject) {
-      console.log('Validation failed: subject is empty');
+    
+    // Validate required fields
+    if (!subject.trim()) {
+      toast({
+        title: "Subject Required",
+        description: "Please enter a subject area",
+        variant: "destructive",
+      });
       return;
     }
     if (!scheduledDate) {
-      console.log('Validation failed: scheduledDate is empty');
+      toast({
+        title: "Date Required", 
+        description: "Please select a scheduled date",
+        variant: "destructive",
+      });
       return;
     }
     if (!scheduledTime) {
-      console.log('Validation failed: scheduledTime is empty');
+      toast({
+        title: "Time Required",
+        description: "Please select a scheduled time", 
+        variant: "destructive",
+      });
       return;
     }
     
-    console.log('All validation passed, calling onSchedule...');
-    onSchedule({
-      name: sessionName,
-      subject,
-      description,
+    // Sanitize inputs before submission
+    const sanitizedData = {
+      name: sanitizeInput(sessionName),
+      subject: sanitizeInput(subject),
+      description: sanitizeInput(description),
       scheduledDate,
       scheduledTime,
       platform,
-    });
+    };
     
-    console.log('onSchedule called, resetting form...');
+    onSchedule(sanitizedData);
+    
     // Reset form
     setSessionName('');
     setSubject('');
@@ -81,7 +94,6 @@ export function SessionModal({ isOpen, onClose, onSchedule }: SessionModalProps)
     setScheduledTime('');
     setPlatform('zoom');
     onClose();
-    console.log('=== FORM SUBMISSION COMPLETED ===');
   };
 
   return (

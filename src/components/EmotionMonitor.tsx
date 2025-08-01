@@ -8,11 +8,19 @@ import { emotionAnalyzer, EmotionResult, EmotionType } from '@/utils/emotionAnal
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/components/ui/use-toast';
 import { Camera, CameraOff, UserPlus, Brain, Users } from 'lucide-react';
+import { PrivacyConsentModal } from './PrivacyConsentModal';
+import { validateStudentName, sanitizeInput } from '@/utils/validation';
 
 interface EmotionMonitorProps {
   sessionId: string;
   isActive: boolean;
   onEmotionUpdate?: (emotions: EmotionResult[]) => void;
+}
+
+interface PrivacyPermissions {
+  camera: boolean;
+  microphone: boolean;
+  emotionMonitoring: boolean;
 }
 
 const EmotionMonitor: React.FC<EmotionMonitorProps> = ({ 
@@ -30,6 +38,12 @@ const EmotionMonitor: React.FC<EmotionMonitorProps> = ({
   const [newStudentName, setNewStudentName] = useState('');
   const [isLearningMode, setIsLearningMode] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [permissions, setPermissions] = useState<PrivacyPermissions>({
+    camera: false,
+    microphone: false,
+    emotionMonitoring: false
+  });
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -189,17 +203,27 @@ const EmotionMonitor: React.FC<EmotionMonitorProps> = ({
       return;
     }
 
+    // Check permissions first
+    if (!permissions.camera || !permissions.microphone) {
+      setShowPrivacyModal(true);
+      return;
+    }
+
     const streamStarted = await startVideoStream();
     if (!streamStarted) return;
 
     setIsMonitoring(true);
     
-    // Start emotion analysis every 3 seconds
-    intervalRef.current = setInterval(analyzeCurrentFrame, 3000);
+    // Only start emotion analysis if permitted
+    if (permissions.emotionMonitoring) {
+      intervalRef.current = setInterval(analyzeCurrentFrame, 3000);
+    }
 
     toast({
-      title: "Emotion Monitoring Started",
-      description: "Analyzing student emotions in real-time",
+      title: "Monitoring Started",
+      description: permissions.emotionMonitoring 
+        ? "Camera and emotion analysis active" 
+        : "Camera active - emotion analysis disabled",
     });
   };
 
@@ -220,10 +244,11 @@ const EmotionMonitor: React.FC<EmotionMonitorProps> = ({
   };
 
   const learnStudentFace = async () => {
-    if (!newStudentName.trim()) {
+    const nameValidation = validateStudentName(newStudentName);
+    if (!nameValidation.isValid) {
       toast({
-        title: "Student Name Required",
-        description: "Please enter a student name",
+        title: "Invalid Student Name",
+        description: nameValidation.error,
         variant: "destructive",
       });
       return;
@@ -243,7 +268,8 @@ const EmotionMonitor: React.FC<EmotionMonitorProps> = ({
       // For demo purposes, we'll use a simple approach
       // In production, you'd extract face embeddings
       const faceEmbedding = new Float32Array(128); // Placeholder
-      emotionAnalyzer.learnStudentFace(newStudentName.trim(), faceEmbedding);
+      const sanitizedName = sanitizeInput(newStudentName);
+      emotionAnalyzer.learnStudentFace(sanitizedName, faceEmbedding);
       
       setLearnedStudents(emotionAnalyzer.getLearnedStudents());
       setNewStudentName('');
@@ -251,10 +277,12 @@ const EmotionMonitor: React.FC<EmotionMonitorProps> = ({
 
       toast({
         title: "Student Added",
-        description: `${newStudentName.trim()} has been added to the system`,
+        description: `${sanitizedName} has been added to the system`,
       });
     } catch (error) {
-      console.error('Error learning student face:', error);
+      // Remove sensitive data from error logs
+      const sanitizedError = error instanceof Error ? error.message : 'Unknown error';
+      console.error('Error learning student face:', sanitizedError);
       toast({
         title: "Learning Failed",
         description: "Could not learn student face",
@@ -281,15 +309,46 @@ const EmotionMonitor: React.FC<EmotionMonitorProps> = ({
     };
   }, []);
 
+  const handlePrivacyConsent = (newPermissions: PrivacyPermissions) => {
+    setPermissions(newPermissions);
+    setShowPrivacyModal(false);
+    
+    // If permissions granted, start monitoring
+    if (newPermissions.camera && newPermissions.microphone) {
+      startMonitoring();
+    }
+  };
+
+  const handlePrivacyDecline = () => {
+    setShowPrivacyModal(false);
+    toast({
+      title: "Permissions Required",
+      description: "Camera and microphone access are required for monitoring",
+      variant: "destructive",
+    });
+  };
+
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Brain className="h-5 w-5" />
-          Emotion Monitor
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <>
+      <PrivacyConsentModal
+        isOpen={showPrivacyModal}
+        onConsent={handlePrivacyConsent}
+        onDecline={handlePrivacyDecline}
+      />
+      
+      <Card className="w-full">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Brain className="h-5 w-5" />
+            Emotion Monitor
+            {permissions.emotionMonitoring && (
+              <Badge variant="outline" className="ml-auto text-xs">
+                Privacy Mode: {permissions.emotionMonitoring ? 'Enabled' : 'Disabled'}
+              </Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
         {/* Video Feed */}
         <div className="relative">
           <video
@@ -408,8 +467,9 @@ const EmotionMonitor: React.FC<EmotionMonitorProps> = ({
             <p className="text-sm text-muted-foreground">Initializing emotion analysis...</p>
           </div>
         )}
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </>
   );
 };
 
