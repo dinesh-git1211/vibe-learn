@@ -492,12 +492,7 @@ export default function Dashboard() {
                 </Button>
               </div>
               
-              <div className="text-center p-3 bg-muted rounded-lg">
-                <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                  <Users className="h-4 w-4" />
-                  {students.length} students connected
-                </div>
-              </div>
+              
             </CardContent>
           </Card>
 
