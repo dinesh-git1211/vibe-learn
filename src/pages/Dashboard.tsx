@@ -692,16 +692,39 @@ export default function Dashboard() {
                             {session.scheduledDate.toLocaleDateString()} at {session.scheduledTime}
                           </div>
                         </div>
-                        <Button 
-                          size="sm" 
-                          onClick={() => joinScheduledSession(session)}
-                          className="shrink-0 ml-2"
-                        >
-                          Join
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          <Button 
+                            size="sm" 
+                            variant="ghost"
+                            onClick={() => setShowSessionModal(true)}
+                            className="shrink-0 text-muted-foreground hover:text-foreground"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            onClick={() => joinScheduledSession(session)}
+                            className="shrink-0"
+                          >
+                            Join
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ))}
+                  {scheduledSessions.length > 2 && (
+                    <div className="text-center pt-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => setShowSessionModal(true)}
+                        className="text-xs"
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
+                        Add More Sessions
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </CardContent>
